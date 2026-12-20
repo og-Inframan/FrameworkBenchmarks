@@ -1,0 +1,58 @@
+version: v1
+application: tfb-go
+namespace: tfb-go
+
+# TechEmpower FrameworkBenchmarks on an Inframan Single VM: Go (Fiber v3) + TFB's own Postgres.
+# Nothing in the benchmark code is changed; this file only tells Inframan how to build and run it.
+services:
+  # TFB's Postgres image: preloaded hello_world database (World: 10,000 rows, Fortune),
+  # TFB's benchmark tuning, and the user/password the benchmark apps have written into their code.
+  tfb-database:
+    type: worker
+    port: 5432
+    network:
+      protocol: tcp
+    path: toolset/databases/postgres
+    build:
+      method: docker
+      dockerfile: ./postgres.dockerfile
+    scaling:
+      type: "off"
+      min_replicas: 1
+    resources:
+      cpu_request: "100m"
+      memory_request: "256Mi"
+      cpu_limit: "2"
+      memory_limit: "1Gi"
+    security:
+      fail_on: none
+
+  # Fiber v3, TFB's default fiber test (no prefork), exactly as TFB builds it.
+  # Endpoints: /plaintext /json /db /queries?q= /fortunes /update?q= /cached-worlds?q=
+  fiber:
+    type: web
+    port: 8080
+    path: frameworks/Go/fiber
+    build:
+      method: docker
+      dockerfile: ./fiber.dockerfile
+    auto_domain: true
+    scaling:
+      type: "off"
+      min_replicas: 1
+    resources:
+      cpu_request: "100m"
+      memory_request: "128Mi"
+      cpu_limit: "2"
+      memory_limit: "1Gi"
+    security:
+      fail_on: none
+    # The app dials the bare host "tfb-database". On a Single VM a container answers to
+    # <service>.<namespace>, so search the namespace like Kubernetes does.
+    # 127.0.0.11 is Docker's embedded DNS on the VM's network.
+    files:
+      - path: /etc/resolv.conf
+        content: |
+          search tfb-go
+          nameserver 127.0.0.11
+          options ndots:1
