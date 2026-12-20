@@ -47,6 +47,16 @@ services:
       memory_limit: "1Gi"
     security:
       fail_on: none
+    # Declaring the connection makes the release deploy tfb-database first and wait
+    # until it answers on 5432; the app itself ignores the variable.
+    connections:
+      TFB_DATABASE: service/tfb-go/tfb-database
+    # Fiber panics at start if its first query fails: wait until the name resolves,
+    # say so in the logs if it never does, then start the app exactly as TFB does.
+    start_command: |
+      for i in $(seq 1 30); do getent hosts tfb-database >/dev/null && break; echo "waiting: tfb-database does not resolve yet"; sleep 1; done
+      getent hosts tfb-database || { echo "tfb-database never resolved"; cat /etc/resolv.conf; }
+      exec ./app
     # The app dials the bare host "tfb-database". On a Single VM a container answers to
     # <service>.<namespace>, so search the namespace like Kubernetes does.
     # 127.0.0.11 is Docker's embedded DNS on the VM's network.
