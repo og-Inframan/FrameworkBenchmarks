@@ -29,7 +29,9 @@ services:
 
   # Fiber v3, TFB's default fiber test (no prefork), exactly as TFB builds it.
   # Endpoints: /plaintext /json /db /queries?q= /fortunes /update?q= /cached-worlds?q=
-  fiber:
+  # Named "web", not "fiber": a Single VM starts an application's containers in name
+  # order, and this one must start after tfb-database ("tfb-go-tfb-database" < "tfb-go-web").
+  web:
     type: web
     port: 8080
     path: frameworks/Go/fiber
